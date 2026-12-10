@@ -1,0 +1,33 @@
+# ---------- Terraform (infra/) ----------
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+*_override.tf
+*.tfvars
+!*.tfvars.example
+
+# ---------- Application (app/) ----------
+node_modules/
+dist/
+build/
+__pycache__/
+*.pyc
+.venv/
+coverage/
+.pytest_cache/
+
+# ---------- Helm (gitops/) ----------
+*.tgz
+gitops/charts/*/charts/
+
+# ---------- Secrets and local files ----------
+.env
+.env.*
+!.env.example
+kubeconfig*
+.DS_Store
+.vscode/
