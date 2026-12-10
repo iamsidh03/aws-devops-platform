@@ -1,0 +1,1 @@
+bucket = "aws-devops-platform-tfstate-<ACCOUNT_ID>"
