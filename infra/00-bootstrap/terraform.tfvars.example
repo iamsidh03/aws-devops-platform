@@ -1,0 +1,8 @@
+github_owner = "your-github-username"
+alert_email  = "you@example.com"
+
+# Optional overrides
+# project            = "aws-devops-platform"
+# region             = "ap-south-1"
+# domain_name        = "myname.xyz"
+# create_anomaly_monitor = false
