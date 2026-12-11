@@ -1,0 +1,34 @@
+name: oidc-test
+
+on:
+  pull_request:
+
+permissions:
+  id-token: write   # allows the job to request an OIDC token from GitHub
+  contents: read
+
+jobs:
+  plan-role-should-work:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assume terraform-plan role (no keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_TF_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Who am I?
+        run: aws sts get-caller-identity
+
+      - name: Can read the state bucket
+        run: aws s3 ls s3://${{ vars.TF_STATE_BUCKET }} --recursive
+
+  push-role-should-fail:
+    runs-on: ubuntu-latest
+    continue-on-error: true   # we expect this job to fail
+    steps:
+      - name: Try to assume ci-ecr-push from a PR (must be denied)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
