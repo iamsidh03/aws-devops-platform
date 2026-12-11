@@ -43,14 +43,23 @@ variable "monthly_budget_usd" {
   default     = 35
 }
 
-variable "create_anomaly_monitor" {
-  description = "Set to false if the account already has a Cost Anomaly Detection service monitor"
-  type        = bool
-  default     = true
-}
 
 variable "domain_name" {
   description = "Your domain (e.g. myname.xyz); leave empty to skip the Route 53 zone"
   type        = string
   default     = ""
+}
+variable "github_owner_id" {
+  description = "Numeric GitHub owner ID (immutable OIDC subject)"
+  type        = number
+}
+
+variable "github_repo_id" {
+  description = "Numeric GitHub repository ID (immutable OIDC subject)"
+  type        = number
+}
+variable "create_anomaly_monitor" {
+  description = "Set to true only if the account has no Cost Anomaly Detection service monitor"
+  type        = bool
+  default     = false
 }

@@ -1,6 +1,7 @@
 github_owner = "your-github-username"
 alert_email  = "you@example.com"
-
+github_owner_id = 1234567
+github_repo_id  = 987654321
 # Optional overrides
 # project            = "aws-devops-platform"
 # region             = "ap-south-1"
