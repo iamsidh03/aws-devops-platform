@@ -34,3 +34,6 @@ kubeconfig*
 
 # Terraform backend config (contains account ID)
 backend.hcl
+
+# Local test databases
+*.db
