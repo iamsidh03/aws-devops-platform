@@ -1,0 +1,86 @@
+name: app-release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/app-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # OIDC: needed for AWS login AND keyless signing
+
+concurrency:
+  group: app-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, frontend]
+    env:
+      IMAGE_REPO: aws-devops-platform/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Configure AWS credentials (OIDC, no keys)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr
+        run: |
+          REGISTRY="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.${AWS_REGION}.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          echo "image=$REGISTRY/$IMAGE_REPO:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Build image
+        run: |
+          docker build \
+            --build-arg APP_VERSION="${GITHUB_SHA::7}" \
+            --label org.opencontainers.image.source="${{ github.server_url }}/${{ github.repository }}" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t "${{ steps.ecr.outputs.image }}" \
+            app/${{ matrix.service }}
+
+      - name: Scan image (block on fixable HIGH/CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            "${{ steps.ecr.outputs.image }}"
+
+      - name: Push image
+        id: push
+        run: |
+          docker push "${{ steps.ecr.outputs.image }}"
+          DIGEST_REF=$(docker inspect --format='{{index .RepoDigests 0}}' "${{ steps.ecr.outputs.image }}")
+          echo "digest_ref=$DIGEST_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign image (keyless)
+        run: cosign sign --yes "${{ steps.push.outputs.digest_ref }}"
+
+      - name: Generate SBOM and attach it as a signed attestation
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/out" aquasec/trivy:latest image \
+            --format cyclonedx --output /out/sbom.cdx.json "${{ steps.ecr.outputs.image }}"
+          cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "${{ steps.push.outputs.digest_ref }}"
+
+      - name: Summary
+        run: |
+          {
+            echo "### ${{ matrix.service }}"
+            echo "- Image: \`${{ steps.ecr.outputs.image }}\`"
+            echo "- Digest: \`${{ steps.push.outputs.digest_ref }}\`"
+            echo "- Signed: yes (keyless, Sigstore) · SBOM: CycloneDX attestation"
+          } >> "$GITHUB_STEP_SUMMARY"
