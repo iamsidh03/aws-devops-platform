@@ -11,3 +11,6 @@ select = [
   "UP",   # modern Python syntax
   "BLE",  # no blind except
 ]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
