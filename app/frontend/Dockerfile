@@ -11,7 +11,7 @@ ENV VITE_APP_VERSION=$APP_VERSION
 RUN npm run build
 
 # ---------- Stage 2: serve with nginx (non-root) ----------
-FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:mainline-alpine AS runtime
 
 # Apply the latest OS security fixes (needs root briefly)
 USER root
