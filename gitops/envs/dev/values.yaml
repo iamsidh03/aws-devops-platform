@@ -1,6 +1,6 @@
 image:
   registry: "171584503233.dkr.ecr.ap-south-1.amazonaws.com"
-  tag: "7632c53ce743365d6baef7de959f2ef10fda39c5"
+  tag: "5dc1e2682ffe6f6c334047d71708af9271881c6f"
 
 components:
   frontend:
