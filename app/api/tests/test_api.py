@@ -58,3 +58,10 @@ def test_metrics_use_route_templates(client):
     metrics = client.get("/metrics").text
     assert 'path="/api/tasks/{task_id}"' in metrics
     assert f'path="/api/tasks/{task_id}"' not in metrics
+
+
+def test_fault_injection_returns_503_and_is_counted(client, monkeypatch):
+    monkeypatch.setattr("app.main.settings.fault_error_rate", 1.0)
+    assert client.get("/api/tasks").status_code == 503
+    assert client.get("/healthz").status_code == 200  # platform endpoints are never faulted
+    assert 'status="503"' in client.get("/metrics").text
