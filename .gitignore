@@ -37,3 +37,4 @@ backend.hcl
 
 # Local test databases
 *.db
+tfplan
