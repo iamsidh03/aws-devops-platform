@@ -8,6 +8,10 @@ metadata:
   name: {{ $name }}
   labels:
     {{- include "app.labels" $ctx | nindent 4 }}
+  {{- with .Values.rollout.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   replicas: {{ $c.replicas }}
   revisionHistoryLimit: 5

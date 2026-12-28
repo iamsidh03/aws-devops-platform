@@ -57,6 +57,7 @@ monitoring:
 rollout:
   enabled: true            # api uses an Argo Rollouts canary instead of a Deployment
   component: api
+  annotations: {}       # e.g. Reloader opt-in, set per environment
   steps:
     - setWeight: 50
     - pause: { duration: 60s }
