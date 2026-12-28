@@ -3,6 +3,9 @@ image:
   tag: "5dc1e2682ffe6f6c334047d71708af9271881c6f"
 
 components:
+  api:
+    env:
+      FAULT_ERROR_RATE: "0"   # canary test knob: 0 = off
   frontend:
     service:
       type: LoadBalancer
