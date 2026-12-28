@@ -1,0 +1,17 @@
+configs:
+  cm:
+    # Track resources with an annotation, not the app.kubernetes.io/instance label
+    application.resourceTrackingMethod: annotation
+  params:
+    # TLS is added at the load balancer later; for now the UI is reached via port-forward
+    server.insecure: true
+
+server:
+  service:
+    type: ClusterIP
+
+dex:
+  enabled: false        # no SSO yet
+
+notifications:
+  enabled: false
