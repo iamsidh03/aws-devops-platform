@@ -137,7 +137,7 @@ jobs:
           done
 
       - name: Validate against Kubernetes schemas
-        run: docker run --rm -i ghcr.io/yannh/kubeconform:latest -strict -summary < rendered.yaml
+        run: docker run --rm -i ghcr.io/yannh/kubeconform:latest -strict -summary -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' < rendered.yaml
 
       - name: Configure AWS credentials (read-only plan role)
         uses: aws-actions/configure-aws-credentials@v6
