@@ -1,4 +1,5 @@
 {{- if .Values.rollout.enabled }}
+{{- $sel := printf `namespace="%s", pod=~"%s-{{args.canary-hash}}-.*"` .Release.Namespace .Values.rollout.component }}
 apiVersion: argoproj.io/v1alpha1
 kind: AnalysisTemplate
 metadata:
@@ -10,16 +11,18 @@ spec:
     - name: canary-hash
   metrics:
     - name: canary-5xx-rate
+      initialDelay: 30s          # let Prometheus scrape the new pod a few times first
       interval: {{ .Values.rollout.analysis.interval }}
       count: {{ .Values.rollout.analysis.count }}
       failureLimit: 1
-      # No traffic yet = NaN = not a failure
+      # 0/0 (traffic stopped) = NaN = not a failure
       successCondition: result[0] <= {{ .Values.rollout.analysis.maxErrorRate }} || isNaN(result[0])
       provider:
         prometheus:
           address: {{ .Values.rollout.analysis.prometheusAddress }}
+          # "or vector(0)": no 5xx series yet means 0 errors, not "no data"
           query: |
-            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", pod=~"{{ .Values.rollout.component }}-{{`{{args.canary-hash}}`}}-.*", status=~"5.."}[1m]))
+            (sum(rate(http_requests_total{ {{- $sel }}, status=~"5.."}[2m])) or vector(0))
             /
-            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", pod=~"{{ .Values.rollout.component }}-{{`{{args.canary-hash}}`}}-.*"}[1m]))
+            sum(rate(http_requests_total{ {{- $sel }}}[2m]))
 {{- end }}
