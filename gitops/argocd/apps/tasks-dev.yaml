@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tasks-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: tasks
+  sources:
+    - repoURL: https://github.com/iamsidh03/aws-devops-platform.git
+      targetRevision: main
+      path: gitops/charts/app
+      helm:
+        releaseName: tasks
+        valueFiles:
+          - $values/gitops/envs/dev/values.yaml
+    - repoURL: https://github.com/iamsidh03/aws-devops-platform.git
+      targetRevision: main
+      ref: values
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
