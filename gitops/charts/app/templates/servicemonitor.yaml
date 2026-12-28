@@ -1,0 +1,22 @@
+{{- if .Values.monitoring.enabled }}
+{{- range $name, $c := .Values.components }}
+{{- if and $c.enabled $c.metrics }}
+{{- $ctx := dict "root" $ "name" $name "c" $c }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "app.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "app.selectorLabels" $ctx | nindent 6 }}
+  endpoints:
+    - port: http
+      path: {{ $c.metrics.path }}
+      interval: 15s
+{{- end }}
+{{- end }}
+{{- end }}
