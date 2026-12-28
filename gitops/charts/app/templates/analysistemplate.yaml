@@ -1,0 +1,25 @@
+{{- if .Values.rollout.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: api-error-rate
+  labels:
+    app.kubernetes.io/part-of: aws-devops-platform
+spec:
+  args:
+    - name: canary-hash
+  metrics:
+    - name: canary-5xx-rate
+      interval: {{ .Values.rollout.analysis.interval }}
+      count: {{ .Values.rollout.analysis.count }}
+      failureLimit: 1
+      # No traffic yet = NaN = not a failure
+      successCondition: result[0] <= {{ .Values.rollout.analysis.maxErrorRate }} || isNaN(result[0])
+      provider:
+        prometheus:
+          address: {{ .Values.rollout.analysis.prometheusAddress }}
+          query: |
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", pod=~"{{ .Values.rollout.component }}-{{`{{args.canary-hash}}`}}-.*", status=~"5.."}[1m]))
+            /
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", pod=~"{{ .Values.rollout.component }}-{{`{{args.canary-hash}}`}}-.*"}[1m]))
+{{- end }}

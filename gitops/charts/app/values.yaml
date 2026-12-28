@@ -53,3 +53,23 @@ components:
 
 monitoring:
   enabled: true
+
+rollout:
+  enabled: true            # api uses an Argo Rollouts canary instead of a Deployment
+  component: api
+  steps:
+    - setWeight: 50
+    - pause: { duration: 60s }
+    - analysis:
+        templates:
+          - templateName: api-error-rate
+        args:
+          - name: canary-hash
+            valueFrom:
+              podTemplateHashValue: Latest
+    - setWeight: 100
+  analysis:
+    prometheusAddress: http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090
+    maxErrorRate: 0.02     # canary fails if more than 2% of its requests are 5xx
+    interval: 30s
+    count: 4
