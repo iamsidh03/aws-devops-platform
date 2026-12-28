@@ -22,9 +22,16 @@ spec:
       targetRevision: main
       ref: values
   syncPolicy:
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - SkipDryRunOnMissingResource=true
+      - PruneLast=true

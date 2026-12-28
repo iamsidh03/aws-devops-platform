@@ -1,5 +1,5 @@
 {{- range $name, $c := .Values.components }}
-{{- if $c.enabled }}
+{{- if and $c.enabled (not (and $.Values.rollout.enabled (eq $name $.Values.rollout.component))) }}
 {{- $ctx := dict "root" $ "name" $name "c" $c }}
 ---
 apiVersion: apps/v1

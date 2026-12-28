@@ -1,5 +1,6 @@
 import json
 import logging
+import random
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -54,6 +55,21 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Task API", version="1.0.0", lifespan=lifespan)
+
+
+async def fault_injection_middleware(request, call_next):
+    """Fail a share of /api requests on purpose when FAULT_ERROR_RATE > 0 (off by default)."""
+    if (
+        settings.fault_error_rate > 0
+        and request.url.path.startswith("/api/")
+        and random.random() < settings.fault_error_rate
+    ):
+        return JSONResponse({"detail": "injected fault"}, status_code=503)
+    return await call_next(request)
+
+
+# Registration order matters: the last one added runs first, so metrics wraps the fault injector
+app.middleware("http")(fault_injection_middleware)
 app.middleware("http")(metrics_middleware)
 
 SessionDep = Annotated[Session, Depends(get_session)]

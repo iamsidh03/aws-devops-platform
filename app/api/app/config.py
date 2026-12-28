@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     environment: str = "local"
     log_level: str = "INFO"
 
+    # Fraction (0.0-1.0) of /api requests to fail with 503, for canary and chaos testing
+    fault_error_rate: float = 0.0
+
     db_host: str = "localhost"
     db_port: int = 5432
     db_name: str = "tasks"
