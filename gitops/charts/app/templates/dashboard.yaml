@@ -1,0 +1,12 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tasks-dashboard
+  labels:
+    grafana_dashboard: "1"
+    app.kubernetes.io/part-of: aws-devops-platform
+data:
+  tasks-red.json: |-
+{{ .Files.Get "dashboards/tasks-red.json" | indent 4 }}
+{{- end }}

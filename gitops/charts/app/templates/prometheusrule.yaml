@@ -1,0 +1,44 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tasks-alerts
+  labels:
+    app.kubernetes.io/part-of: aws-devops-platform
+spec:
+  groups:
+    - name: tasks-api
+      rules:
+        - alert: TasksApiDown
+          expr: sum(up{namespace="{{ .Release.Namespace }}", service="api"}) == 0 or absent(up{namespace="{{ .Release.Namespace }}", service="api"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: No API pod is being scraped successfully
+        - alert: TasksApiHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}", status=~"5.."}[5m]))
+              / sum(rate(http_requests_total{namespace="{{ .Release.Namespace }}"}[5m])) > 0.02
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: More than 2% of API requests are failing (5xx)
+        - alert: TasksApiHighLatency
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}"}[5m]))) > 0.3
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: API p95 latency is above 300 ms
+        - alert: TasksPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}"}[15m]) > 2
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Pod {{`{{ $labels.pod }}`}} restarted more than twice in 15 minutes
+{{- end }}

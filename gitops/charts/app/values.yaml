@@ -18,6 +18,8 @@ components:
       DB_HOST: db
       DB_PORT: "5432"
     envFromSecret: db-credentials
+    metrics:
+      path: /metrics
     writableDirs: ["/tmp"]
     resources:
       requests: { cpu: 100m, memory: 128Mi }
@@ -48,3 +50,6 @@ components:
       port: 80
     pdb:
       minAvailable: 1
+
+monitoring:
+  enabled: true
