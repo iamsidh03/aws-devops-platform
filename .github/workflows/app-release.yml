@@ -94,6 +94,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: main
+          ssh-key: ${{ secrets.GITOPS_DEPLOY_KEY }}
 
       - name: Set dev image tag to this commit
         run: |
