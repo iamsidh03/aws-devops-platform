@@ -6,6 +6,8 @@ components:
   api:
     env:
       FAULT_ERROR_RATE: "0"   # canary test knob: 0 = off
+      DB_HOST: aws-devops-platform-dev.czowkk244oam.ap-south-1.rds.amazonaws.com   # RDS (infra/20-data output db_address)
+    envFromSecret: db-credentials-rds   # built by External Secrets from AWS Secrets Manager
   frontend:
     service:
       type: LoadBalancer
