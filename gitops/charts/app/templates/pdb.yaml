@@ -1,0 +1,17 @@
+{{- range $name, $c := .Values.components }}
+{{- if and $c.enabled $c.pdb }}
+{{- $ctx := dict "root" $ "name" $name "c" $c }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "app.labels" $ctx | nindent 4 }}
+spec:
+  minAvailable: {{ $c.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "app.selectorLabels" $ctx | nindent 6 }}
+{{- end }}
+{{- end }}
