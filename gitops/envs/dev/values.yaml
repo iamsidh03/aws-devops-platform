@@ -5,7 +5,7 @@ image:
 components:
   api:
     env:
-      FAULT_ERROR_RATE: "0.5"   # canary test knob: 0 = off
+      FAULT_ERROR_RATE: "0"   # canary test knob: 0 = off
   frontend:
     service:
       type: LoadBalancer
