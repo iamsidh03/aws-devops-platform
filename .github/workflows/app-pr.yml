@@ -127,11 +127,14 @@ jobs:
       - name: Render and check expected objects
         run: |
           helm template tasks "$CHART" -n tasks -f "$DEV_VALUES" > rendered.yaml
-          for kind in Deployment Service PodDisruptionBudget; do
+          # kind=expected count (api is a Rollout, frontend is a Deployment)
+          for pair in Deployment=1 Rollout=1 AnalysisTemplate=1 Service=2 PodDisruptionBudget=2; do
+            kind=${pair%=*}
+            want=${pair#*=}
             count=$(grep -c "^kind: ${kind}$" rendered.yaml || true)
-            echo "${kind}: ${count}"
-            if [ "$count" -ne 2 ]; then
-              echo "::error::expected 2 ${kind} objects, rendered ${count}"
+            echo "${kind}: ${count} (want ${want})"
+            if [ "$count" -ne "$want" ]; then
+              echo "::error::expected ${want} ${kind} objects, rendered ${count}"
               exit 1
             fi
           done
