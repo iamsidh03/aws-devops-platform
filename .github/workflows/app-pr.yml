@@ -16,16 +16,24 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.diff.outputs.app }}
+      gitops: ${{ steps.diff.outputs.gitops }}
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - id: diff
         run: |
-          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(app/|\.github/workflows/app-)'; then
+          FILES=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          echo "$FILES"
+          if echo "$FILES" | grep -qE '^(app/|\.github/workflows/app-)'; then
             echo "app=true" >> "$GITHUB_OUTPUT"
           else
             echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$FILES" | grep -qE '^(gitops/|\.github/workflows/app-pr\.yml)'; then
+            echo "gitops=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "gitops=false" >> "$GITHUB_OUTPUT"
           fi
 
   api:
@@ -98,3 +106,53 @@ jobs:
       - uses: actions/checkout@v6
       - name: Build image (not pushed)
         run: docker build -t ${{ matrix.service }}:pr-${{ github.sha }} app/${{ matrix.service }}
+
+  chart:
+    name: chart (lint + render)
+    needs: changes
+    if: needs.changes.outputs.gitops == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write   # read-only AWS access to check the image tag
+    env:
+      CHART: gitops/charts/app
+      DEV_VALUES: gitops/envs/dev/values.yaml
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Lint chart
+        run: helm lint "$CHART" -f "$DEV_VALUES"
+
+      - name: Render and check expected objects
+        run: |
+          helm template tasks "$CHART" -n tasks -f "$DEV_VALUES" > rendered.yaml
+          for kind in Deployment Service PodDisruptionBudget; do
+            count=$(grep -c "^kind: ${kind}$" rendered.yaml || true)
+            echo "${kind}: ${count}"
+            if [ "$count" -ne 2 ]; then
+              echo "::error::expected 2 ${kind} objects, rendered ${count}"
+              exit 1
+            fi
+          done
+
+      - name: Validate against Kubernetes schemas
+        run: docker run --rm -i ghcr.io/yannh/kubeconform:latest -strict -summary < rendered.yaml
+
+      - name: Configure AWS credentials (read-only plan role)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_TF_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Image tag exists in ECR
+        run: |
+          TAG=$(grep -E '^  tag:' "$DEV_VALUES" | cut -d'"' -f2)
+          echo "Dev tag: $TAG"
+          for s in api frontend; do
+            if ! aws ecr describe-images --repository-name "aws-devops-platform/$s" --image-ids imageTag="$TAG" >/dev/null 2>&1; then
+              echo "::error::aws-devops-platform/$s:$TAG does not exist in ECR"
+              exit 1
+            fi
+            echo "OK  $s:$TAG"
+          done
