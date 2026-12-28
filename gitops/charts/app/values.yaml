@@ -1,0 +1,50 @@
+image:
+  registry: ""          # required: <account>.dkr.ecr.<region>.amazonaws.com
+  tag: ""               # required: git commit SHA built by app-release
+  pullPolicy: IfNotPresent
+
+components:
+  api:
+    enabled: true
+    image: aws-devops-platform/api
+    replicas: 2
+    port: 8000
+    runAsUser: 10001
+    probes:
+      readiness: /readyz
+      liveness: /healthz
+    env:
+      ENVIRONMENT: dev
+      DB_HOST: db
+      DB_PORT: "5432"
+    envFromSecret: db-credentials
+    writableDirs: ["/tmp"]
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { memory: 256Mi }
+    service:
+      type: ClusterIP
+      port: 8000
+    pdb:
+      minAvailable: 1
+
+  frontend:
+    enabled: true
+    image: aws-devops-platform/frontend
+    replicas: 2
+    port: 8080
+    runAsUser: 101
+    probes:
+      readiness: /healthz
+      liveness: /healthz
+    env:
+      API_UPSTREAM: http://api:8000
+    writableDirs: ["/tmp", "/etc/nginx/conf.d"]
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits: { memory: 128Mi }
+    service:
+      type: ClusterIP
+      port: 80
+    pdb:
+      minAvailable: 1

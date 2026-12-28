@@ -1,0 +1,7 @@
+image:
+  tag: "680ad643ea041d18d53b1d7c09614c9da9c9b15c"
+
+components:
+  frontend:
+    service:
+      type: LoadBalancer
