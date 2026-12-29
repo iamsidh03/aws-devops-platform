@@ -1,0 +1,25 @@
+# Every container (incl. init and debug containers) must come from our ECR
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-registries
+spec:
+  validationActions: [Audit]
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: tasks
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: allContainers
+      expression: >-
+        object.spec.containers
+        + (has(object.spec.initContainers) ? object.spec.initContainers : [])
+        + (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+  validations:
+    - expression: "variables.allContainers.all(c, c.image.startsWith('171584503233.dkr.ecr.ap-south-1.amazonaws.com/'))"
+      message: "images must come from 171584503233.dkr.ecr.ap-south-1.amazonaws.com"

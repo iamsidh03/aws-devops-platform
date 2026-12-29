@@ -1,0 +1,39 @@
+# Only images signed (keyless cosign) by our release workflow on main may run in "tasks"
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-image-signatures
+spec:
+  validationActions: [Audit]          # step 1: report only; switched to [Deny] after review
+  failurePolicy: Fail                 # if verification can't run, refuse (fail closed)
+  webhookConfiguration:
+    timeoutSeconds: 15
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: tasks
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: "171584503233.dkr.ecr.ap-south-1.amazonaws.com/aws-devops-platform/*"
+  credentials:
+    providers: [amazon]               # ECR access via the Pod Identity role (infra/20-data/kyverno-iam.tf)
+  attestors:
+    - name: github
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject:  https://github.com/iamsidh03/aws-devops-platform/.github/workflows/app-release.yml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.github])).all(e, e > 0)
+      message: "image is not signed by the aws-devops-platform release workflow on main"
