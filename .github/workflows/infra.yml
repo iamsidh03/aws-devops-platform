@@ -1,0 +1,159 @@
+name: infra
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TF_VERSION: "1.17.3"
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+  # Order matters: 20-data reads 10-cluster's outputs.
+  # 00-bootstrap is applied by an admin only: it creates the CI roles, so CI must not edit its own permissions.
+  LAYERS: "10-cluster 20-data"
+
+jobs:
+  changes:
+    name: detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"   # push to main is already path-filtered
+          elif git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE '^(infra/|\.github/workflows/infra\.yml$)'; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "infra=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  plan:
+    name: terraform (plan)
+    needs: changes
+    # Skipped (= passed) for PRs that don't touch infra, so this can be a required check
+    if: github.event_name == 'pull_request' && needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write        # OIDC token for AWS
+      pull-requests: write   # post the plan as a PR comment
+    concurrency:
+      group: infra-plan-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - name: terraform fmt
+        run: terraform fmt -check -recursive -diff infra
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_TF_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: init, validate, plan (each layer)
+        id: plan
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          printf '<!-- infra-plan -->\n### Terraform plan for `%s`\n' "${HEAD_SHA::7}" > plan.md
+          failed=0
+          for layer in $LAYERS; do
+            dir="infra/$layer"
+            terraform -chdir="$dir" init -no-color -backend-config="bucket=$TF_STATE_BUCKET" > "$RUNNER_TEMP/init.txt" 2>&1 \
+              || { cat "$RUNNER_TEMP/init.txt"; exit 1; }
+            terraform -chdir="$dir" validate -no-color
+            set +e
+            terraform -chdir="$dir" plan -no-color -lock-timeout=5m -detailed-exitcode > "$RUNNER_TEMP/$layer.txt" 2>&1
+            code=$?
+            set -e
+            case "$code" in
+              0) result="✅ no changes" ;;
+              2) result="📝 $(grep -E '^Plan:' "$RUNNER_TEMP/$layer.txt" | head -1)" ;;
+              *) result="❌ plan failed"; failed=1 ;;
+            esac
+            echo "$layer: $result"
+            {
+              printf '\n#### `%s`: %s\n<details><summary>Show plan</summary>\n\n```text\n' "$layer" "$result"
+              head -c 25000 "$RUNNER_TEMP/$layer.txt"
+              printf '\n```\n</details>\n'
+            } >> plan.md
+          done
+          cat plan.md >> "$GITHUB_STEP_SUMMARY"
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+      - name: Post plan on the PR (one comment, updated on every push)
+        if: always() && steps.plan.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+                 --jq '.[] | select(.body | startswith("<!-- infra-plan -->")) | .id' | tail -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@plan.md > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@plan.md > /dev/null
+          fi
+      - name: Fail if any plan failed
+        if: steps.plan.outputs.failed == '1'
+        run: exit 1
+
+  apply:
+    name: terraform (apply)
+    needs: changes
+    if: github.event_name != 'pull_request' && needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    environment: production   # waits for approval; the apply role trusts only this environment
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: infra-apply      # never two applies at once
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_TF_APPLY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: plan and apply each layer, in order
+        run: |
+          set -euo pipefail
+          for layer in $LAYERS; do
+            dir="infra/$layer"
+            echo "::group::$layer"
+            terraform -chdir="$dir" init -no-color -backend-config="bucket=$TF_STATE_BUCKET"
+            set +e
+            terraform -chdir="$dir" plan -no-color -lock-timeout=5m -detailed-exitcode -out=tfplan
+            code=$?
+            set -e
+            case "$code" in
+              0) echo "no changes"; echo "- \`$layer\`: no changes" >> "$GITHUB_STEP_SUMMARY" ;;
+              2) terraform -chdir="$dir" apply -no-color tfplan
+                 echo "- \`$layer\`: applied" >> "$GITHUB_STEP_SUMMARY" ;;
+              *) echo "::error::plan failed for $layer"; exit 1 ;;
+            esac
+            echo "::endgroup::"
+          done
