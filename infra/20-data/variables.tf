@@ -56,3 +56,19 @@ variable "eso_service_account" {
   type    = string
   default = "external-secrets"
 }
+
+variable "log_retention_days" {
+  description = "How long Loki keeps logs (its compactor deletes older data)"
+  type        = number
+  default     = 14
+}
+
+variable "loki_namespace" {
+  type    = string
+  default = "logging"
+}
+
+variable "loki_service_account" {
+  type    = string
+  default = "loki"
+}

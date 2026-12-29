@@ -15,3 +15,7 @@ output "db_master_secret_arn" {
 output "external_secrets_role_arn" {
   value = aws_iam_role.eso.arn
 }
+
+output "loki_bucket" {
+  value = aws_s3_bucket.loki.bucket
+}
