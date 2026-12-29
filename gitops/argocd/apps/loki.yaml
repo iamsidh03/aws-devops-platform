@@ -50,6 +50,14 @@ spec:
           replicas: 1
           persistence:
             enabled: false                    # no EBS in this cluster; S3 is the durable store
+          # Root filesystem is read-only: give Loki a writable scratch dir (WAL, index cache, compactor)
+          extraVolumes:
+            - name: data
+              emptyDir:
+                sizeLimit: 2Gi
+          extraVolumeMounts:
+            - name: data
+              mountPath: /var/loki
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { memory: 1Gi }
