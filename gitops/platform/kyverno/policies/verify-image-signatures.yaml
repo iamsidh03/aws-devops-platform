@@ -6,6 +6,9 @@ metadata:
 spec:
   validationActions: [Deny]           # enforced after a clean audit
   failurePolicy: Fail                 # if verification can't run, refuse (fail closed)
+  autogen:
+    podControllers:
+      controllers: []                 # Pods only: rewriting Deployment images to digests would fight ArgoCD
   webhookConfiguration:
     timeoutSeconds: 15
   evaluation:
