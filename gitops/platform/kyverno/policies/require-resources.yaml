@@ -4,7 +4,7 @@ kind: ValidatingPolicy
 metadata:
   name: require-resources
 spec:
-  validationActions: [Audit]
+  validationActions: [Deny]           # enforced after a clean audit
   matchConstraints:
     namespaceSelector:
       matchLabels:

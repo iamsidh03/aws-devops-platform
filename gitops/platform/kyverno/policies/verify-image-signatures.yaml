@@ -4,7 +4,7 @@ kind: ImageValidatingPolicy
 metadata:
   name: verify-image-signatures
 spec:
-  validationActions: [Audit]          # step 1: report only; switched to [Deny] after review
+  validationActions: [Deny]           # enforced after a clean audit
   failurePolicy: Fail                 # if verification can't run, refuse (fail closed)
   webhookConfiguration:
     timeoutSeconds: 15
