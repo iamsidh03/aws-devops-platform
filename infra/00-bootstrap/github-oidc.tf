@@ -6,8 +6,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 
 # ---------- 2. Which GitHub jobs may use which role ----------
 locals {
-  #github_repo = "${var.github_owner}/${var.github_repo}"
-    # Immutable subject format: owner@owner_id/repo@repo_id
+  # Immutable subject format: owner@owner_id/repo@repo_id
   github_repo = "${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
   oidc_host   = "token.actions.githubusercontent.com"
 
