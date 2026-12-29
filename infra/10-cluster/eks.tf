@@ -7,6 +7,8 @@ module "eks" {
 
   endpoint_public_access                   = true
   enable_cluster_creator_admin_permissions = false
+  # Explicit KMS key admin; otherwise it is whoever runs terraform (laptop vs CI flips it)
+  kms_key_administrators = [data.aws_iam_role.cluster_admin.arn]
   access_entries = {
     admin = {
       principal_arn = data.aws_iam_role.cluster_admin.arn
