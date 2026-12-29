@@ -1,5 +1,5 @@
 # IAM role for External Secrets Operator, delivered to its pod by EKS Pod Identity (no AWS keys in the cluster)
-data "aws_iam_policy_document" "eso_trust" {
+data "aws_iam_policy_document" "pod_identity_trust" {
   statement {
     actions = ["sts:AssumeRole", "sts:TagSession"]
 
@@ -24,7 +24,7 @@ data "aws_iam_policy_document" "eso_trust" {
 
 resource "aws_iam_role" "eso" {
   name               = "${local.name}-external-secrets"
-  assume_role_policy = data.aws_iam_policy_document.eso_trust.json
+  assume_role_policy = data.aws_iam_policy_document.pod_identity_trust.json
 }
 
 # Least privilege: read exactly one secret, the RDS master credentials
