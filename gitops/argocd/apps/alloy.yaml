@@ -52,6 +52,14 @@ spec:
               // Read container logs through the Kubernetes API and ship them to Loki
               loki.source.kubernetes "pods" {
                 targets    = discovery.relabel.pods.output
+                forward_to = [loki.process.drop_noise.receiver]
+              }
+
+              // Probe and scrape access logs: high volume, no information
+              loki.process "drop_noise" {
+                stage.drop {
+                  expression = `"GET /(healthz|readyz|metrics) HTTP`
+                }
                 forward_to = [loki.write.default.receiver]
               }
 
