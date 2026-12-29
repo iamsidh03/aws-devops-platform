@@ -1,0 +1,39 @@
+name: gitops
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: gitops (validate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if git diff --name-only "origin/$BASE_REF...HEAD" | grep -qE '^(gitops/|\.github/workflows/gitops\.yml$)'; then
+            echo "gitops=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "gitops=false" >> "$GITHUB_OUTPUT"
+          fi
+      # Steps (not the job) are skipped for unrelated PRs, so this job always reports and can be required
+      - name: Every YAML file parses
+        if: steps.filter.outputs.gitops == 'true'
+        run: |
+          find gitops -name '*.yaml' -not -path '*/templates/*' -print0 \
+            | xargs -0 -n1 python3 -c 'import sys,yaml; list(yaml.safe_load_all(open(sys.argv[1])))'
+      - name: Manifests match their schemas (ArgoCD, External Secrets, Kyverno)
+        if: steps.filter.outputs.gitops == 'true'
+        run: |
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz" | tar xz kubeconform
+          ./kubeconform -strict -summary -ignore-missing-schemas \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            gitops/argocd gitops/platform/kyverno gitops/platform/external-secrets gitops/envs/dev/secrets
