@@ -18,6 +18,14 @@ alertmanager:
       limits: { memory: 128Mi }
 
 grafana:
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      access: proxy
+      url: http://loki.logging.svc:3100
+      jsonData:
+        maxLines: 1000
   admin:
     existingSecret: grafana-admin
     userKey: admin-user
