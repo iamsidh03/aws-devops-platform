@@ -38,6 +38,8 @@ spec:
               region: ap-south-1              # no keys: credentials come from EKS Pod Identity
           limits_config:
             retention_period: 336h            # 14 days (matches infra/20-data log_retention_days)
+            ingestion_rate_mb: 8              # sustained per-tenant rate
+            ingestion_burst_size_mb: 16       # absorbs back-fill after a restart
           compactor:
             retention_enabled: true
             delete_request_store: s3
