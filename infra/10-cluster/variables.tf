@@ -13,3 +13,9 @@ variable "kubernetes_version" {
   type        = string
   default     = "1.37"
 }
+
+variable "cluster_admin_role_name" {
+  description = "IAM role (by name) that gets EKS cluster-admin: the human admin role, not the CI role"
+  type        = string
+  default     = "AccountFullAccessRole"
+}
